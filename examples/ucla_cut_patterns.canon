@@ -1,0 +1,157 @@
+canon_version "0.1"
+court HalfCourt17
+
+# ==============================================================================
+# Classic UCLA Cut (High-Post Back-Screen) — 5 Core Tactical Patterns
+# 1) Direct Layup (王道リムカット：スクリーナー肩口をかすめてゴール下へ)
+# 2) Switch -> Big Post Seal Mismatch (スイッチ対応・ポストアップ)
+# 3) Go Under -> Screener Pop 3P (アンダー対応・ハイポストポップ3P)
+# 4) Weakside Help Tag -> Corner Kickout 3P (ヘルプ対応・コーナーキックアウト)
+# 5) High-Post Re-Screen -> Wing PnR Drive (リスクリーン派生ドライブ)
+# ==============================================================================
+
+setup UCLA_HighPost {
+  offense:
+    H   @ TOP (ball) [handler, cutter]
+    W   @ RW  [wing, passer, shooter_3p]
+    S   @ RE  [big, screener, post]
+    W2  @ LW  [shooter_3p]
+    C2  @ LC  [shooter_3p]
+  defense:
+    D_H  @ TOP[RIM, tight] state: set
+    D_W  @ RW[RIM, tight]  state: set
+    D_S  @ RE[RIM, tight]  state: set
+    D_W2 @ LW[RIM, gap]    state: set
+    D_C2 @ LC[RIM, sag]    state: set
+}
+
+play UCLA_Cut_Patterns(H, W, S, W2, C2) using UCLA_HighPost {
+  timeline [0.0s .. 3.5s] {
+    track H:
+      @0.0s..0.45s  pass(to: W, arc: flat, label: ucla_entry)
+      @0.45s..1.2s  cut(TOP -> RE[SHADE_L, tight], path: past(S, side: outside, clearance: tight), label: ucla_cut)
+
+    track S:
+      @0.0s..0.6s   screen(on: D_H, at: NAIL[TRAIL_R, tight], label: ucla_backscreen)
+
+    track W:
+      @0.0s..1.2s   hold
+
+    # Wing passer W reads how D_H, D_S, and weakside help D_C2 defend the UCLA back-screen
+    gate @1.2s read(D_H, D_S, D_C2) {
+
+      # Pattern 1: Defender gets caught on the UCLA back-screen -> Seamless shoulder rub to rim layup
+      case D_H.state == screened && D_S @ RE ["1. Direct UCLA Layup (王道リムカット)"] => {
+        timeline [1.2s .. 2.7s] {
+          track H:
+            @1.2s..1.95s  cut(RE[SHADE_L, tight] -> RIM, path: line, label: rim_finish_cut)
+            @2.05s..2.6s  finish(RIM, 2P)
+          track W:
+            @1.6s..2.0s   pass(to: H, arc: flat, label: ucla_feed)
+          track S:
+            @1.35s..2.05s pop(NAIL[TRAIL_R, tight] -> TOP, path: line, label: safety_pop)
+        }
+      }
+
+      # Pattern 2: Defense switches the UCLA back-screen -> Big seals smaller guard at Right Block
+      case D_S.switch(onto: H) && D_H.switch(onto: S) ["2. Switch -> Big Post Seal (スイッチ・ポスト)"] => {
+        timeline [1.2s .. 3.0s] {
+          track H:
+            @1.2s..2.05s  cut(RE[SHADE_L, tight] -> LB, path: arc(bend: left, radius: tight), label: clear_weakside)
+          track S:
+            @1.2s..1.95s  seal(RB, vs: D_H)
+            @2.4s..3.0s   finish(RIM, 2P)
+          track W:
+            @1.95s..2.35s pass(to: S, arc: bounce, label: post_entry)
+        }
+      }
+
+      # Pattern 3: D_H ducks under the back-screen to protect rim -> Screener pops to Top for 3P
+      case D_H @ NAIL ["3. Go Under -> Screener Pop 3P (アンダー・ポップ3P)"] => {
+        timeline [1.2s .. 3.1s] {
+          track H:
+            @1.2s..1.95s  cut(RE[SHADE_L, tight] -> LE, path: fade(away: D_H), label: clear_elbow)
+          track S:
+            @1.2s..1.9s   pop(NAIL[TRAIL_R, tight] -> TOP, path: line, label: ucla_pop_3p)
+            @2.4s..3.05s  shoot(TOP, 3P)
+          track W:
+            @1.9s..2.35s  pass(to: S, arc: flat, label: kick_top)
+        }
+      }
+
+      # Pattern 4: Weakside defender rotates to tag the rim cut -> Catch & kickout to Left Corner 3P
+      case D_C2.tag(RIM) ["4. Weakside Help -> Corner Kickout 3P (ヘルプ対応3P)"] => {
+        timeline [1.2s .. 3.1s] {
+          track H:
+            @1.2s..1.95s  cut(RE[SHADE_L, tight] -> RIM, path: line, label: draw_help)
+            @1.95s..2.4s  pass(to: C2, arc: flat, label: corner_kickout)
+          track W:
+            @1.55s..1.95s pass(to: H, arc: flat, label: paint_feed)
+          track C2:
+            @2.4s..3.05s  shoot(LC, 3P)
+        }
+      }
+
+      # Pattern 5: Classic UCLA Cut into Wing Ball-Screen (UCLA PnR)
+      else ["5. UCLA -> Wing Re-Screen Drive (リスクリーン派生)"] => {
+        timeline [1.2s .. 3.5s] {
+          track H:
+            @1.2s..2.05s  cut(RE[SHADE_L, tight] -> LB, path: line, label: clear_paint)
+          track S:
+            @1.2s..2.05s  screen(on: D_W, at: RW[SIDE_L, tight], label: wing_rescreen)
+          track W:
+            @2.05s..2.95s drive(RW -> NAIL, path: past(S, side: outside, clearance: tight), label: middle_drive)
+            @2.95s..3.45s shoot(NAIL, 2P)
+        }
+      }
+    }
+  }
+}
+
+# ==============================================================================
+# Composable Defense Coverages against UCLA Cut (Explicit .canon DSL Control)
+# ==============================================================================
+
+coverage UCLA_Chase_Over(D_H, D_S) {
+  timeline [0.0s .. 2.7s] {
+    track D_H:
+      @0.45s..1.15s chase(TOP[RIM, tight] -> NAIL[TRAIL, tight], path: line)
+      @1.35s..2.35s recover(NAIL[TRAIL, tight] -> RIM[TRAIL, tight], path: past(S, side: over, clearance: tight))
+    track D_S:
+      @0.3s..1.15s  show(RE[RIM, tight] -> NAIL[SIDE_R, tight], path: line)
+      @1.35s..2.1s  recover(NAIL[SIDE_R, tight] -> TOP[RIM, gap], path: line)
+  }
+}
+
+coverage UCLA_Switch(D_H, D_S) {
+  timeline [0.0s .. 3.0s] {
+    track D_S:
+      @0.55s..1.25s shift(RE[RIM, tight] -> RE[SHADE_L, tight], path: line)
+      @1.25s..2.1s  chase(RE[SHADE_L, tight] -> LB[RIM, tight], path: line)
+    track D_H:
+      @0.45s..1.2s  shift(TOP[RIM, tight] -> NAIL[TRAIL, tight], path: line)
+      @1.25s..2.15s recover(NAIL[TRAIL, tight] -> RB[RIM, tight], path: line)
+  }
+}
+
+coverage UCLA_Go_Under(D_H, D_S) {
+  timeline [0.0s .. 3.1s] {
+    track D_H:
+      @0.45s..1.4s  navigate(TOP[RIM, tight] -> NAIL[RIM, tight], path: past(S, side: under, clearance: tight))
+      @1.4s..2.15s  recover(NAIL[RIM, tight] -> LE[RIM, tight], path: line)
+    track D_S:
+      @0.5s..1.35s  drop(RE[RIM, tight] -> RB[SIDE_L, tight], path: line)
+      @1.65s..2.65s closeout(RB[SIDE_L, tight] -> TOP[RIM, gap], path: line)
+  }
+}
+
+coverage UCLA_Weakside_Help(D_H, D_C2) {
+  timeline [0.0s .. 3.1s] {
+    track D_H:
+      @0.45s..1.2s  chase(TOP[RIM, tight] -> NAIL[TRAIL, tight], path: line)
+      @1.35s..2.25s recover(NAIL[TRAIL, tight] -> RIM[TRAIL, tight], path: line)
+    track D_C2:
+      @0.85s..1.85s tag(LC[RIM, sag] -> RIM[SIDE_L, tight], path: line)
+      @2.0s..2.85s  closeout(RIM[SIDE_L, tight] -> LC[RIM, gap], path: line)
+  }
+}

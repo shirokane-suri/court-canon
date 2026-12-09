@@ -1,0 +1,175 @@
+canon_version "0.1"
+court HalfCourt17
+
+# ==============================================================================
+# Horns High Pick & Roll — 4大カバレッジ（Drop / Hedge / Ice / Switch）対応
+# ==============================================================================
+
+setup Horns_TopPnR {
+  offense:
+    H  @ TOP (ball)  [handler, shooter_3p]
+    S  @ RE          [big, roller]
+    W  @ LE          [stretch_big, shooter_3p]
+    C1 @ RC          [shooter_3p]
+    C2 @ LC          [shooter_3p]
+  defense:
+    D_H  @ TOP[RIM, tight]      state: set
+    D_S  @ RE[RIM, tight]       state: set
+    D_W  @ LE[RIM, gap]         state: set
+    D_C1 @ RC[RIM, tight]       state: set
+    D_C2 @ LC[RIM, sag]         state: set   # ウィークサイド・タグ準備
+}
+
+play HornsHighPnR(H, S, W, C1, C2) using Horns_TopPnR {
+  timeline [0.0s .. 3.4s] {
+    # S が D_H の右腰へタイトにボールスクリーン、同時に W は左ウイング方面へ抜けてドライブレーンを空ける
+    track S:
+      @0.0s..0.85s  screen(on: D_H, at: TOP[SHADE_R, tight], label: ball_screen)
+    track W:
+      @0.2s..1.15s  lift(LE -> LS, path: arc(bend: out, radius: tight), label: slot_lift)
+
+    # スクリーン成立直後に守備カバレッジを観測して4大パターンへ分岐
+    gate @0.9s read(D_H, D_S) {
+
+      # 1. DROP：ビッグマンがネイル／リムへ沈む
+      case D_S in {NAIL, RIM} ["Drop"] => {
+        timeline [0.9s .. 3.2s] {
+          track H:
+            @0.9s..1.85s  drive(TOP -> RS, path: past(S, side: outside, clearance: tight), label: pnr_turn_corner)
+          track S:
+            @1.15s..2.25s roll(TOP[SHADE_R, tight] -> RIM, path: line, label: rim_roll)
+          track C2:
+            @1.1s..2.1s   drift(LC -> LW, path: arc(bend: out, radius: tight), label: shake_up)
+
+          gate @1.9s read(D_H, D_S, D_C2) {
+            case D_H.state == screened && D_S @ RIM ["Under / Deep Drop -> Pull-Up 3P"] =>
+              H.shoot(RS, 3P)
+
+            case D_S @ NAIL && D_C2.tag(RIM) ["Step-Up + Weak Tag -> Skip 3P"] =>
+              H.pass(to: S, arc: bounce) -> S.pass(to: C2, arc: flat) -> C2.shoot(LW, 3P)
+
+            else ["2-on-1 Pocket -> Roll Finish"] =>
+              H.pass(to: S, arc: bounce) -> S.finish(RIM, 2P)
+          }
+        }
+      }
+
+      # 2. HEDGE / BLITZ：ビッグマンが高く出てハンドラーを止める -> ショートロール（4-on-3）
+      case D_S @ TOP[SIDE_R, tight] ["Hedge / Blitz"] => {
+        timeline [0.9s .. 3.3s] {
+          track H:
+            @0.9s..1.5s   drive(TOP -> RS, path: arc(bend: out, radius: tight), label: pull_blitz)
+            @1.55s..1.95s pass(to: S, arc: bounce, label: pocket_pass)
+          track S:
+            @0.95s..1.75s slip(TOP[SHADE_R, tight] -> NAIL, path: line, label: short_roll)
+          track C1:
+            @1.1s..2.05s  lift(RC -> RW, path: arc(bend: out, radius: tight), label: corner_lift)
+
+          gate @2.0s read(D_C2, D_W) {
+            case D_C2.help(NAIL) ["4-on-3 Corner Open"] =>
+              S.pass(to: C2, arc: flat) -> C2.shoot(LC, 3P)
+
+            case D_W.help(NAIL) ["4-on-3 Slot Open"] =>
+              S.pass(to: W, arc: flat) -> W.shoot(LS, 3P)
+
+            else ["Uncontested Middle Drive"] =>
+              S.drive(NAIL -> RIM, path: line) -> S.finish(RIM, 2P)
+          }
+        }
+      }
+
+      # 3. ICE / REJECT：D_H がスクリーン側を封鎖 -> 左へリジェクト（W は左ウイングへ抜けてスペース確保）
+      case D_H @ TOP[SHADE_R, tight] ["Ice / Reject"] => {
+        timeline [0.9s .. 3.2s] {
+          track W:
+            @1.15s..1.95s drift(LS -> LW, path: arc(bend: out, radius: tight), label: clear_wing)
+          track H:
+            @0.9s..1.85s  reject(TOP -> LE, path: arc(bend: left, radius: tight), label: reject_left)
+          track S:
+            @1.05s..1.95s pop(TOP[SHADE_R, tight] -> RS, path: fade(away: D_S), label: trail_pop)
+
+          gate @1.9s read(D_W, D_S) {
+            case D_W.help(LE) ["Help From Left Wing"] =>
+              H.pass(to: W, arc: flat) -> W.shoot(LW, 3P)
+
+            else ["Attack Rim Left"] =>
+              H.drive(LE -> RIM, path: line) -> H.finish(RIM, 2P)
+          }
+        }
+      }
+
+      # 4. SWITCH：守備がスイッチ -> スクリーナーのミスマッチシール or ペリメーターISO
+      case D_S.switch(onto: H) && D_H.switch(onto: S) ["Switch"] => {
+        timeline [0.9s .. 3.4s] {
+          track S:
+            @1.0s..2.0s   seal(RB, vs: D_H)
+          track H:
+            @0.95s..2.05s drift(TOP -> RW, path: arc(bend: out, radius: tight), label: entry_angle)
+
+          gate @2.1s read(D_H, D_C1) {
+            case mismatch(S, D_H) ["Big vs Small Seal"] =>
+              H.pass(to: S, arc: bounce) -> S.finish(RIM, 2P)
+
+            else ["Perimeter Iso Drive"] =>
+              H.drive(RW -> RIM, path: arc(bend: left, radius: tight)) -> H.finish(RIM, 2P)
+          }
+        }
+      }
+    }
+  }
+}
+
+# ==============================================================================
+# Explicit Composable Defense Coverages for Horns High PnR
+# ==============================================================================
+
+coverage Horns_Drop(D_H, D_S, D_C2) {
+  timeline [0.0s .. 3.2s] {
+    track D_H:
+      @0.85s..1.85s chase(TOP[RIM, tight] -> RS[TRAIL, tight], path: past(S, side: over, clearance: tight))
+      @1.9s..2.65s  closeout(RS[TRAIL, tight] -> RS[RIM, tight], path: line)
+    track D_S:
+      @0.4s..1.45s  drop(RE[RIM, tight] -> NAIL[RIM, tight], path: line)
+      @1.5s..2.35s  drop(NAIL[RIM, tight] -> RIM[TRAIL, tight], path: line)
+    track D_C2:
+      @1.35s..2.1s  tag(LC[RIM, sag] -> LB[RIM, tight], path: line)
+      @2.15s..2.95s closeout(LB[RIM, tight] -> LW[RIM, gap], path: line)
+  }
+}
+
+coverage Horns_HedgeRecover(D_H, D_S, D_C2) {
+  timeline [0.0s .. 3.2s] {
+    track D_S:
+      @0.45s..1.35s show(RE[RIM, tight] -> TOP[SIDE_R, tight], path: line)
+      @1.4s..2.25s  recover(TOP[SIDE_R, tight] -> NAIL[RIM, tight], path: line)
+    track D_H:
+      @0.85s..1.75s chase(TOP[RIM, tight] -> RS[RIM, tight], path: past(S, side: over, clearance: tight))
+    track D_C2:
+      @1.35s..2.05s tag(LC[RIM, sag] -> NAIL[SIDE_L, tight], path: line)
+      @2.1s..2.9s   closeout(NAIL[SIDE_L, tight] -> LC[RIM, gap], path: line)
+  }
+}
+
+coverage Horns_Ice(D_H, D_S, D_W) {
+  timeline [0.0s .. 3.1s] {
+    track D_H:
+      @0.25s..0.9s  shift(TOP[RIM, tight] -> TOP[SHADE_R, tight], path: line)
+      @0.95s..1.9s  chase(TOP[SHADE_R, tight] -> LE[RIM, tight], path: line)
+    track D_S:
+      @0.45s..1.4s  drop(RE[RIM, tight] -> NAIL[RIM, tight], path: line)
+      @1.45s..2.25s recover(NAIL[RIM, tight] -> RS[RIM, gap], path: line)
+    track D_W:
+      @1.2s..1.95s  tag(LE[RIM, gap] -> LE[SIDE_L, tight], path: line)
+      @2.0s..2.85s  closeout(LE[SIDE_L, tight] -> LW[RIM, gap], path: line)
+  }
+}
+
+coverage Horns_Switch(D_H, D_S) {
+  timeline [0.0s .. 3.2s] {
+    track D_S:
+      @0.45s..1.2s  shift(RE[RIM, tight] -> TOP[RIM, tight], path: line)
+      @1.2s..2.15s  chase(TOP[RIM, tight] -> RW[RIM, tight], path: line)
+    track D_H:
+      @0.85s..1.95s recover(TOP[RIM, tight] -> RB[RIM, tight], path: line)
+  }
+}

@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.shirokane-suri.com/schemas/court-canon/v0.1/court-canon-trace.v0.1.schema.json",
+  "title": "CourtCanon Trace (Layer 2 — Compiled Playback & Telemetry Model)",
+  "description": "Pre-resolved continuous-coordinate playback trace generated from CourtCanon IR for a chosen Decision Tree branch and Defense Coverage. Coordinate system: FIBA meters, top-down Y-down with baseline at y=0, rim at (0, 1.575), +x = offensive right facing the rim, +y = toward half-court, +z = vertical height above floor. Licensed under Apache-2.0.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "ir_hash",
+    "court",
+    "play_name",
+    "duration_s",
+    "fps",
+    "actors",
+    "trajectories",
+    "gates",
+    "decision_tree",
+    "frames"
+  ],
+  "properties": {
+    "schema_version": { "const": "court-canon-trace/0.1" },
+    "ir_hash": {
+      "type": "string",
+      "pattern": "^cc_[0-9a-f]{16}$"
+    },
+    "court": {
+      "type": "object",
+      "required": ["profile", "width_m", "height_m", "rim"],
+      "properties": {
+        "profile": { "type": "string" },
+        "width_m": { "type": "number", "exclusiveMinimum": 0 },
+        "height_m": { "type": "number", "exclusiveMinimum": 0 },
+        "rim": { "$ref": "#/$defs/vec2" }
+      }
+    },
+    "play_name": { "type": "string" },
+    "setup_name": { "type": "string" },
+    "coverage_name": { "type": ["string", "null"] },
+    "branch_path": { "type": "array", "items": { "type": "string" } },
+    "duration_s": { "type": "number", "minimum": 0 },
+    "fps": { "type": "integer", "minimum": 5, "maximum": 60 },
+    "actors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "side", "initial_pos"],
+        "properties": {
+          "id": { "type": "string" },
+          "side": { "enum": ["offense", "defense"] },
+          "anchor": { "type": "object" },
+          "attrs": { "type": "array", "items": { "type": "string" } },
+          "initial_pos": { "$ref": "#/$defs/vec2" }
+        }
+      }
+    },
+    "trajectories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["actor", "side", "start_s", "end_s", "kind", "label"],
+        "properties": {
+          "actor": { "type": "string" },
+          "side": { "enum": ["offense", "defense"] },
+          "start_s": { "type": "number", "minimum": 0 },
+          "end_s": { "type": "number", "minimum": 0 },
+          "kind": { "type": "string" },
+          "verb": { "type": ["string", "null"] },
+          "arc": { "type": ["string", "null"], "enum": ["flat", "bounce", "lob", null] },
+          "label": { "type": "string" },
+          "is_curved": { "type": "boolean" },
+          "length_m": { "type": ["number", "null"] },
+          "speed_mps": { "type": ["number", "null"] },
+          "waypoints": { "type": "array", "items": { "$ref": "#/$defs/vec2" } },
+          "samples": { "type": "array", "items": { "$ref": "#/$defs/vec2" } }
+        }
+      }
+    },
+    "gates": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/gateEvent" }
+    },
+    "decision_tree": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/decisionTreeGate" }
+    },
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["t", "actors", "ball", "telemetry"],
+        "properties": {
+          "t": { "type": "number", "minimum": 0 },
+          "actors": { "type": "array", "items": { "$ref": "#/$defs/frameActor" } },
+          "ball": { "$ref": "#/$defs/ballState" },
+          "telemetry": { "$ref": "#/$defs/frameTelemetry" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "vec2": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "gateEvent": {
+      "type": "object",
+      "required": ["id", "time_s", "targets", "chosen_index", "chosen_tag", "condition"],
+      "properties": {
+        "id": { "type": "string" },
+        "time_s": { "type": "number", "minimum": 0 },
+        "targets": { "type": "array", "items": { "type": "string" } },
+        "chosen_index": { "type": "integer", "minimum": 0 },
+        "chosen_tag": { "type": "string" },
+        "condition": { "type": "string" }
+      }
+    },
+    "decisionTreeBranch": {
+      "type": "object",
+      "required": ["index", "tag", "condition", "outcome_text", "sub_gates"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "tag": { "type": "string" },
+        "condition": { "type": "string" },
+        "outcome_text": { "type": "string" },
+        "sub_gates": { "type": "array", "items": { "$ref": "#/$defs/decisionTreeGate" } }
+      }
+    },
+    "decisionTreeGate": {
+      "type": "object",
+      "required": ["id", "time", "targets", "branches"],
+      "properties": {
+        "id": { "type": "string" },
+        "time": { "type": "number", "minimum": 0 },
+        "targets": { "type": "array", "items": { "type": "string" } },
+        "branches": { "type": "array", "items": { "$ref": "#/$defs/decisionTreeBranch" } }
+      }
+    },
+    "frameActor": {
+      "type": "object",
+      "required": ["id", "side", "x", "y", "posture", "is_screening"],
+      "properties": {
+        "id": { "type": "string" },
+        "side": { "enum": ["offense", "defense"] },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "posture": { "enum": ["set", "recovering", "screened", "sealed", "displaced"] },
+        "active_label": { "type": ["string", "null"] },
+        "active_verb": { "type": ["string", "null"] },
+        "is_screening": { "type": "boolean" },
+        "screen_target": { "type": ["string", "null"] }
+      }
+    },
+    "ballState": {
+      "type": "object",
+      "required": ["x", "y", "z", "holder", "in_flight", "kind", "arc", "points"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number", "minimum": 0 },
+        "holder": { "type": ["string", "null"] },
+        "in_flight": { "type": "boolean" },
+        "kind": { "enum": ["hold", "pass", "shot", "shot_made"] },
+        "arc": { "enum": ["flat", "bounce", "lob"] },
+        "points": { "enum": [0, 2, 3] },
+        "from_pos": { "oneOf": [{ "$ref": "#/$defs/vec2" }, { "type": "null" }] },
+        "to_pos": { "oneOf": [{ "$ref": "#/$defs/vec2" }, { "type": "null" }] }
+      }
+    },
+    "frameTelemetry": {
+      "type": "object",
+      "required": ["holder_id", "holder_zone", "nearest_def_id", "nearest_def_dist_m", "shot_window", "pass_risk"],
+      "properties": {
+        "holder_id": { "type": ["string", "null"] },
+        "holder_zone": { "enum": ["3P", "MID", "PAINT", "RIM"] },
+        "nearest_def_id": { "type": ["string", "null"] },
+        "nearest_def_dist_m": { "type": ["number", "null"], "minimum": 0 },
+        "shot_window": { "enum": ["WIDE_OPEN", "OPEN", "TIGHT", "CONTESTED"] },
+        "pass_risk": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["defender", "dist_m"],
+              "properties": {
+                "defender": { "type": "string" },
+                "dist_m": { "type": "number", "minimum": 0 }
+              }
+            },
+            { "type": "null" }
+          ]
+        }
+      }
+    }
+  }
+}

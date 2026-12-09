@@ -1,0 +1,56 @@
+{
+  "name": "court-canon",
+  "version": "0.1.0",
+  "description": "Open Standard, Formal DSL (.canon), 2-Layer Interchange Schemas (IR & Trace), and Zero-Dependency Core Engine for the Normalization of Basketball Strategy",
+  "type": "module",
+  "main": "./engine/index.mjs",
+  "types": "./engine/index.d.ts",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./engine/index.d.ts",
+      "import": "./engine/index.mjs"
+    },
+    "./schema/ir": "./schema/court-canon-ir.v0.1.schema.json",
+    "./schema/trace": "./schema/court-canon-trace.v0.1.schema.json"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "files": [
+    "engine/",
+    "schema/",
+    "examples/",
+    "docs/",
+    "LICENSE",
+    "LICENSE-SPEC",
+    "NOTICE",
+    "TRADEMARKS.md",
+    "CHANGELOG.md",
+    "README.md",
+    "README.ja.md"
+  ],
+  "keywords": [
+    "basketball",
+    "tactics",
+    "strategy",
+    "dsl",
+    "normalization",
+    "sports-analytics",
+    "decision-tree",
+    "json-schema"
+  ],
+  "author": "Shirokane Suri, LLC. <https://www.shirokane-suri.com>",
+  "license": "(Apache-2.0 AND CC-BY-4.0)",
+  "homepage": "https://github.com/shirokane-suri/court-canon#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shirokane-suri/court-canon.git"
+  },
+  "bugs": {
+    "url": "https://github.com/shirokane-suri/court-canon/issues"
+  }
+}

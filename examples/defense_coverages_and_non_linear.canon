@@ -1,0 +1,138 @@
+canon_version "0.1"
+court HalfCourt17
+
+# ==============================================================================
+# Wing PnR × 非直線ドライブ（スネーク／リジェクト） & 守備カバレッジ4種
+# Over+Drop / Under / Ice(Down) / Hedge & Recover
+# ==============================================================================
+
+setup WingPnR_Right {
+  offense:
+    H  @ RW (ball)   [handler, shooter_3p]
+    S  @ RE          [big, screener]
+    W  @ TOP         [shooter_3p]
+    C1 @ RC          [shooter_3p]
+    C2 @ LC          [shooter_3p]
+  defense:
+    D_H  @ RW[RIM, tight]       state: set
+    D_S  @ RE[RIM, tight]       state: set
+    D_W  @ TOP[RIM, gap]        state: set
+    D_C1 @ RC[RIM, tight]       state: set
+    D_C2 @ LC[RIM, sag]         state: set
+}
+
+play WingPnR_PaintAttack(H, S, W, C1, C2) using WingPnR_Right {
+  timeline [0.0s .. 3.3s] {
+    # S が右エルボーから右ウイングの D_H ミドル側へスクリーンをセット
+    track S:
+      @0.0s..0.85s  screen(on: D_H, at: RW[SIDE_L, tight], label: wing_screen)
+    track H:
+      @0.0s..0.95s  hold
+
+    # スクリーン成立の 0.95s で D_H / D_S / D_C2 の守備カバレッジを観測し、非重複・非直線アタックへ分岐
+    gate @0.95s read(D_H, D_S, D_C2) {
+
+      # 1. OVER + DEEP DROP：S の肩口を抜けてネイル経由のスネークドリブルでリムへ！
+      case D_H.state == screened && D_S @ RE[RIM, gap] ["1. Over + Deep Drop -> Snake to Rim"] => {
+        timeline [0.95s .. 3.2s] {
+          track S:
+            @1.15s..2.3s  roll(RW[SIDE_L, tight] -> RIM, path: line, label: deep_roll)
+          track H:
+            @0.95s..1.9s  drive(RW -> NAIL, path: past(S, side: outside, clearance: tight), label: snake_entry)
+            @1.9s..2.6s   drive(NAIL -> RIM, path: arc(bend: left, radius: tight), label: snake_rim)
+            @2.6s..3.15s  finish(RIM, 2P)
+        }
+      }
+
+      # 2. UNDER：D_H がスクリーン下を潜ったのを見て右スロットで即プルアップ3P！
+      case D_H @ NAIL[RIM, sag] ["2. Went Under -> Pull-Up 3P"] => {
+        timeline [0.95s .. 2.7s] {
+          track S:
+            @1.15s..2.25s roll(RW[SIDE_L, tight] -> RIM, path: line, label: dive_roll)
+          track H:
+            @0.95s..1.75s drive(RW -> RS, path: past(S, side: outside, clearance: tight), label: step_behind_screen)
+            @1.8s..2.5s   shoot(RS, 3P)
+        }
+      }
+
+      # 3. ICE / DOWN：D_H がミドル側を先回り封鎖 -> RW から即ベースラインへリジェクト！
+      case D_H @ RW[SIDE_L, tight] ["3. Iced -> Reject Baseline"] => {
+        timeline [0.95s .. 2.8s] {
+          track S:
+            @1.15s..1.95s pop(RW[SIDE_L, tight] -> RS, path: line, label: pop_outlet)
+          track H:
+            @0.95s..1.85s reject(RW -> RB, path: arc(bend: out, radius: tight), label: reject_baseline)
+            @1.9s..2.55s  finish(RIM, 2P)
+        }
+      }
+
+      # 4. HEDGE / WEAK-SIDE TAG：ヘルプを引きつけて左コーナーへスキップ3P！
+      case D_C2.tag(RIM) ["4. Hedge / Weak Tag -> Corner 3P"] => {
+        timeline [0.95s .. 3.2s] {
+          track S:
+            @1.15s..2.25s roll(RW[SIDE_L, tight] -> RIM, path: line, label: draw_tag_roll)
+          track H:
+            @0.95s..1.85s drive(RW -> NAIL, path: past(S, side: outside, clearance: tight), label: middle_probe)
+            @1.9s..2.35s  pass(to: C2, arc: flat, label: skip_corner)
+          track C2:
+            @2.4s..3.1s   shoot(LC, 3P)
+        }
+      }
+    }
+  }
+}
+
+# ==============================================================================
+# Explicit Composable Defense Coverages (Over / Under / Ice / Hedge & Recover)
+# ==============================================================================
+
+# 1. OVER + DROP（D_S はまずエルボー脇でスクリーンと連動し、ロール開始に合わせてペイントへドロップ）
+coverage PnR_OverDrop(D_H, D_S) {
+  timeline [0.0s .. 3.1s] {
+    track D_H:
+      @0.95s..1.95s chase(RW[RIM, tight] -> NAIL[TRAIL, tight], path: past(S, side: over, clearance: tight))
+      @2.0s..2.85s  recover(NAIL[TRAIL, tight] -> RIM[TRAIL, tight], path: line)
+    track D_S:
+      @0.35s..1.05s shift(RE[RIM, tight] -> RE[SIDE_R, tight], path: line)
+      @1.15s..2.3s  drop(RE[SIDE_R, tight] -> RD[TRAIL, tight], path: line)
+      @2.35s..2.95s shift(RD[TRAIL, tight] -> RIM[SIDE_R, tight], path: line)
+  }
+}
+
+# 2. UNDER（D_S はエルボー脇でスクリーン監視→ロールに合わせてドロップ、D_H は下を潜ってクローズアウト）
+coverage PnR_Under(D_H, D_S) {
+  timeline [0.0s .. 2.7s] {
+    track D_H:
+      @0.75s..1.65s navigate(RW[RIM, tight] -> NAIL[RIM, sag], path: past(S, side: under, clearance: tight))
+      @1.75s..2.5s  closeout(NAIL[RIM, sag] -> RS[RIM, tight], path: line)
+    track D_S:
+      @0.35s..1.05s shift(RE[RIM, tight] -> RE[SIDE_R, tight], path: line)
+      @1.15s..2.25s drop(RE[SIDE_R, tight] -> RB[RIM, tight], path: line)
+  }
+}
+
+# 3. ICE / DOWN（D_H がミドル封鎖＋ベースライン誘導、D_S はゴール下へ逃げずショートコーナー上でベースラインを壁封鎖！）
+coverage PnR_Ice(D_H, D_S) {
+  timeline [0.0s .. 2.7s] {
+    track D_H:
+      @0.2s..0.85s  shift(RW[RIM, tight] -> RW[SIDE_L, tight], path: line)
+      @0.95s..1.95s funnel(H, dir: baseline)
+    track D_S:
+      @0.35s..1.1s  shift(RE[RIM, tight] -> RSC[SIDE_L, tight], path: line)
+      @1.15s..2.1s  shift(RSC[SIDE_L, tight] -> RB[SIDE_R, tight], path: line)
+  }
+}
+
+# 4. HEDGE & RECOVER（D_S がウイングスクリーンまで高くショー→ロールへリカバリー、D_C2 がタグ→クローズアウト）
+coverage PnR_HedgeRecover(D_H, D_S, D_C2) {
+  timeline [0.0s .. 3.2s] {
+    track D_S:
+      @0.35s..1.15s show(RE[RIM, tight] -> RW[SHADE_L, tight], path: line)
+      @1.25s..2.35s recover(RW[SHADE_L, tight] -> RB[RIM, tight], path: arc(bend: in, radius: tight))
+    track D_H:
+      @0.95s..1.95s chase(RW[RIM, tight] -> NAIL[TRAIL, tight], path: past(S, side: over, clearance: tight))
+    track D_C2:
+      @1.35s..2.05s tag(LC[RIM, sag] -> RIM[SIDE_L, tight], path: line)
+      @2.1s..2.95s  closeout(RIM[SIDE_L, tight] -> LC[RIM, gap], path: line)
+  }
+}

@@ -1,0 +1,20 @@
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Node / Packages
+node_modules/
+npm-debug.log*
+*.tgz
+
+# Local Secrets & Environment Variables (NEVER commit!)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*-key.json
+*credentials*.json

@@ -1,0 +1,17 @@
+CourtCanon — Normalization of Basketball Strategy
+Copyright (c) 2026 Shirokane Suri, LLC. (https://www.shirokane-suri.com)
+
+License Scope Summary:
+
+1. Reference Engine, Interchange Converters, Type Definitions & JSON Schemas
+   (`engine/`, `schema/`, `package.json`):
+   Licensed under the Apache License, Version 2.0 (`LICENSE`).
+
+2. Specification Documents & Standard Tactical Examples
+   (`docs/`, `examples/`):
+   Licensed under the Creative Commons Attribution 4.0 International License
+   (`LICENSE-SPEC`, CC BY 4.0).
+
+Trademarks:
+"CourtCanon" and "CourtCanon Studio" are trademarks of Shirokane Suri, LLC.
+See `TRADEMARKS.md` for permitted nominative and compatibility uses.

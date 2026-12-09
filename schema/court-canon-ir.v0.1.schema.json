@@ -1,0 +1,320 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.shirokane-suri.com/schemas/court-canon/v0.1/court-canon-ir.v0.1.schema.json",
+  "title": "CourtCanon IR (Layer 1 — Semantic Interchange Model)",
+  "description": "Platform-agnostic, normalized semantic representation of half-court basketball tactics (HalfCourt17 nodes, Rim-Relative 8-neighbor leverage, multi-actor timelines, topological trajectories, and branching decision trees). Licensed under Apache-2.0.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "canon_version",
+    "court_profile",
+    "canonical",
+    "setups",
+    "plays",
+    "coverages"
+  ],
+  "properties": {
+    "schema_version": { "const": "court-canon-ir/0.1" },
+    "canon_version": { "type": "string", "minLength": 1 },
+    "court_profile": { "enum": ["HalfCourt17", "HalfCourt21"] },
+    "canonical": {
+      "type": "object",
+      "required": ["hash", "mirrored"],
+      "properties": {
+        "hash": {
+          "type": "string",
+          "pattern": "^cc_[0-9a-f]{16}$",
+          "description": "64-bit truncated SHA-256 of the Right-Canonical, alpha-renamed, time-normalized play payload."
+        },
+        "mirrored": { "type": "boolean" },
+        "play_name": { "type": ["string", "null"] }
+      }
+    },
+    "setups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "offense", "defense"],
+        "properties": {
+          "name": { "type": "string" },
+          "offense": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["role", "anchor", "has_ball", "attrs"],
+              "properties": {
+                "role": { "type": "string" },
+                "anchor": { "$ref": "#/$defs/anchor" },
+                "has_ball": { "type": "boolean" },
+                "attrs": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          },
+          "defense": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["role", "anchor", "posture"],
+              "properties": {
+                "role": { "type": "string" },
+                "anchor": { "$ref": "#/$defs/anchor" },
+                "posture": { "$ref": "#/$defs/posture" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "plays": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "params", "timeline"],
+        "properties": {
+          "name": { "type": "string" },
+          "params": { "type": "array", "items": { "type": "string" } },
+          "using_setup": { "type": ["string", "null"] },
+          "timeline": { "$ref": "#/$defs/timeline" }
+        }
+      }
+    },
+    "coverages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "params", "timeline"],
+        "properties": {
+          "name": { "type": "string" },
+          "params": { "type": "array", "items": { "type": "string" } },
+          "timeline": { "$ref": "#/$defs/timeline" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "posture": {
+      "enum": ["set", "recovering", "screened", "sealed", "displaced"]
+    },
+    "anchor": {
+      "type": "object",
+      "required": ["node"],
+      "properties": {
+        "node": { "type": "string" },
+        "dir": {
+          "type": ["string", "null"],
+          "enum": ["RIM", "SHADE_L", "SHADE_R", "SIDE_L", "SIDE_R", "TRAIL_L", "TRAIL", "TRAIL_R", null]
+        },
+        "dist": {
+          "type": ["string", "null"],
+          "enum": ["tight", "gap", "sag", "help", null]
+        }
+      }
+    },
+    "timeSpec": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "start_s", "end_s"],
+          "properties": {
+            "kind": { "const": "interval" },
+            "start_s": { "type": "number", "minimum": 0 },
+            "end_s": { "type": "number", "minimum": 0 }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "actor", "event", "offset_s"],
+          "properties": {
+            "kind": { "enum": ["after", "on"] },
+            "actor": { "type": "string" },
+            "event": { "type": "string" },
+            "offset_s": { "type": "number" }
+          }
+        }
+      ]
+    },
+    "pathSeg": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind"],
+          "properties": { "kind": { "const": "line" } }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "bend"],
+          "properties": {
+            "kind": { "const": "arc" },
+            "bend": { "enum": ["out", "in", "left", "right"] },
+            "radius": { "enum": ["tight", "wide"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "anchor", "side"],
+          "properties": {
+            "kind": { "const": "past" },
+            "anchor": { "type": "string" },
+            "side": { "enum": ["over", "under", "outside", "inside"] },
+            "clearance": { "enum": ["tight", "wide"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "around"],
+          "properties": {
+            "kind": { "const": "curl" },
+            "around": { "type": "string" },
+            "clearance": { "enum": ["tight", "wide"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "away"],
+          "properties": {
+            "kind": { "const": "fade" },
+            "away": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "nodes"],
+          "properties": {
+            "kind": { "const": "via" },
+            "nodes": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+          }
+        }
+      ]
+    },
+    "action": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "enum": ["move", "def_move", "screen", "pass", "shoot", "post", "funnel", "switch", "call", "hold"]
+        },
+        "verb": { "type": "string" },
+        "from": { "$ref": "#/$defs/anchor" },
+        "to": {
+          "oneOf": [
+            { "type": "string" },
+            { "$ref": "#/$defs/anchor" }
+          ]
+        },
+        "path": { "type": "array", "items": { "$ref": "#/$defs/pathSeg" } },
+        "on": { "type": "string" },
+        "at": { "$ref": "#/$defs/anchor" },
+        "arc": { "enum": ["flat", "bounce", "lob"] },
+        "points": { "enum": [2, 3] },
+        "vs": { "type": "string" },
+        "target": { "type": "string" },
+        "dir": { "enum": ["sideline", "baseline", "middle", "weak_hand"] },
+        "a": { "type": "string" },
+        "b": { "type": "string" },
+        "target_play": { "type": "string" },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "label": { "type": "string" }
+      }
+    },
+    "timedAction": {
+      "type": "object",
+      "required": ["time", "action"],
+      "properties": {
+        "time": { "$ref": "#/$defs/timeSpec" },
+        "action": { "$ref": "#/$defs/action" }
+      }
+    },
+    "track": {
+      "type": "object",
+      "required": ["actor", "actions"],
+      "properties": {
+        "actor": { "type": "string" },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/timedAction" } }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "enum": ["compound", "at", "in_nodes", "prop_cmp", "call_pred", "fn_pred", "flag", "else"]
+        },
+        "text": { "type": "string" },
+        "ops": { "type": "array", "items": { "enum": ["&&", "||"] } },
+        "parts": { "type": "array", "items": { "$ref": "#/$defs/condition" } },
+        "actor": { "type": "string" },
+        "anchor": { "$ref": "#/$defs/anchor" },
+        "nodes": { "type": "array", "items": { "type": "string" } },
+        "prop": { "type": "string" },
+        "op": { "enum": ["==", "!="] },
+        "val": { "type": "string" },
+        "method": { "type": "string" },
+        "fn": { "type": "string" },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "name": { "type": "string" }
+      }
+    },
+    "branchBody": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "timeline"],
+          "properties": {
+            "kind": { "const": "timeline" },
+            "timeline": { "$ref": "#/$defs/timeline" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "stmts"],
+          "properties": {
+            "kind": { "const": "sequence" },
+            "stmts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["actor", "action"],
+                "properties": {
+                  "actor": { "type": "string" },
+                  "action": { "$ref": "#/$defs/action" }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "gate": {
+      "type": "object",
+      "required": ["time", "targets", "branches"],
+      "properties": {
+        "time": { "$ref": "#/$defs/timeSpec" },
+        "targets": { "type": "array", "items": { "type": "string" } },
+        "branches": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["kind", "tag", "condition", "body"],
+            "properties": {
+              "kind": { "enum": ["case", "else"] },
+              "tag": { "type": "string" },
+              "condition": { "$ref": "#/$defs/condition" },
+              "body": { "$ref": "#/$defs/branchBody" }
+            }
+          }
+        }
+      }
+    },
+    "timeline": {
+      "type": "object",
+      "required": ["start_s", "end_s", "tracks", "gates"],
+      "properties": {
+        "start_s": { "type": "number", "minimum": 0 },
+        "end_s": { "type": "number", "minimum": 0 },
+        "tracks": { "type": "array", "items": { "$ref": "#/$defs/track" } },
+        "gates": { "type": "array", "items": { "$ref": "#/$defs/gate" } }
+      }
+    }
+  }
+}

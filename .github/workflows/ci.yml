@@ -1,0 +1,66 @@
+name: CI (Tests, JSON Schema Validation & OSS Hygiene)
+
+on:
+  pull_request:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Ensure no secrets or env files are tracked
+        run: |
+          if git ls-files | grep -E '(^|/)(\.env|.*\.pem|.*\.key|.*credentials.*\.json)$'; then
+            echo "ERROR: Potential secret file is tracked in git!"
+            exit 1
+          fi
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run zero-dependency unit & example round-trip tests
+        run: npm test
+
+      - name: Validate real IR & Trace outputs against JSON Schema Draft 2020-12
+        run: |
+          python3 -m pip install --quiet jsonschema
+          node --input-type=module -e "
+            import fs from 'node:fs';
+            import path from 'node:path';
+            import { canonToIr, irToTrace } from './engine/index.mjs';
+            const out = {};
+            for (const f of fs.readdirSync('./examples').filter(x => x.endsWith('.canon')).sort()) {
+              const src = fs.readFileSync(path.join('./examples', f), 'utf8');
+              const { ir } = canonToIr(src);
+              const trace = irToTrace(ir, { coverageName: ir.coverages[0]?.name ?? null, fps: 15 });
+              out[f] = { ir, trace };
+            }
+            fs.writeFileSync('/tmp/court_canon_ci_out.json', JSON.stringify(out));
+          "
+          python3 - <<'PY'
+          import json
+          from jsonschema import Draft202012Validator
+
+          ir_schema = json.load(open('schema/court-canon-ir.v0.1.schema.json', encoding='utf-8'))
+          trace_schema = json.load(open('schema/court-canon-trace.v0.1.schema.json', encoding='utf-8'))
+          Draft202012Validator.check_schema(ir_schema)
+          Draft202012Validator.check_schema(trace_schema)
+
+          ir_v = Draft202012Validator(ir_schema)
+          tr_v = Draft202012Validator(trace_schema)
+          data = json.load(open('/tmp/court_canon_ci_out.json', encoding='utf-8'))
+
+          for name, pair in data.items():
+              ir_v.validate(pair['ir'])
+              tr_v.validate(pair['trace'])
+              print('SCHEMA OK:', name, pair['ir']['canonical']['hash'])
+          PY

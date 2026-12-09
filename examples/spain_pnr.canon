@@ -1,0 +1,128 @@
+canon_version "0.1"
+court HalfCourt17
+
+# ==============================================================================
+# Spain Pick & Roll (Stack PnR)
+# ボールスクリーン × バックスクリーン × リムダイブ × フェードポップの3重同時タイムライン
+# ==============================================================================
+
+setup Spain_Base {
+  offense:
+    H  @ TOP (ball)  [handler, shooter_3p]
+    S  @ RE          [big, roller]
+    B  @ LB          [shooter_3p, back_screener]
+    C1 @ RC          [shooter_3p]
+    C2 @ LC          [shooter_3p]
+  defense:
+    D_H  @ TOP[RIM, tight]      state: set
+    D_S  @ NAIL                 state: set         # ドロップ待機
+    D_B  @ LB[RIM, tight]       state: set
+    D_C1 @ RC[RIM, tight]       state: set
+    D_C2 @ LC[RIM, sag]         state: set
+}
+
+play SpainPnR(H, S, B, C1, C2) using Spain_Base {
+  timeline [0.0s .. 3.4s] {
+    # Track 1 (S): トップへタイトにボールスクリーン → バックスクリーナー B の横をかするリムダイブ！
+    track S:
+      @0.0s..0.85s  screen(on: D_H, at: TOP[SHADE_R, tight], label: ball_screen)
+      @1.05s..2.15s roll(TOP[SHADE_R, tight] -> RIM, path: past(B, side: outside, clearance: tight), label: stack_roll)
+
+    # Track 2 (H): S の肩口をタイトに抜けて右スロットへドライブ（D_S を引きつける）
+    track H:
+      @0.75s..1.75s drive(TOP -> RS, path: past(S, side: outside, clearance: tight), label: pnr_attack)
+
+    # Track 3 (B): ドロップ中の D_S の背後（リム側）へバックスクリーン → トップへポップ！
+    track B:
+      @0.35s..1.05s cut(LB -> NAIL[RIM, tight], path: line, label: stack_climb)
+      @1.05s..1.8s  screen(on: D_S, at: NAIL[RIM, tight], label: spain_backscreen)
+      @1.85s..2.5s  pop(NAIL[RIM, tight] -> TOP, path: fade(away: D_B), label: spain_pop_3p)
+
+    # B のバックスクリーン成立＆ポップ開始直後の 2.0s で 3重の守備リアクションを判定
+    gate @2.0s read(D_S, D_B, D_C2) {
+
+      # パターン1：D_B がロールする S へ緊急スイッチ → ポップした B がトップで完全オープン3P！
+      case D_B.switch(onto: S) ["1. Back-Screener Switch -> Pop 3P"] => {
+        timeline [2.0s .. 3.4s] {
+          track H:
+            @2.2s..2.6s   pass(to: B, arc: flat, label: pop_kick)
+          track B:
+            @2.65s..3.3s  shoot(TOP, 3P)
+        }
+      }
+
+      # パターン2：D_S がバックスクリーンに引っかかり、D_B もポップへ追従 → ゴール下 S へロブ！
+      case D_S.state == screened && D_C2 @ LC[RIM, tight] ["2. Screened Drop -> Lob to Roller"] => {
+        timeline [2.0s .. 3.2s] {
+          track H:
+            @2.0s..2.55s  pass(to: S, arc: lob, label: rim_lob)
+          track S:
+            @2.55s..3.1s  finish(RIM, 2P)
+        }
+      }
+
+      # パターン3：コーナーの D_C2 がリムへ緊急タグ → 逆コーナー C2 へスキップ3P！
+      case D_C2.tag(RIM) ["3. Weak-Side Tag -> Corner 3P"] => {
+        timeline [2.0s .. 3.3s] {
+          track H:
+            @2.05s..2.5s  pass(to: C2, arc: flat, label: skip_corner)
+          track C2:
+            @2.55s..3.2s  shoot(LC, 3P)
+        }
+      }
+
+      # パターン4：全員がインサイドへ収縮 → ハンドラー自身が右スロットでプルアップ3P
+      else ["4. Soft Drop -> Handler Pull-Up 3P"] => {
+        timeline [2.0s .. 2.8s] {
+          track H:
+            @2.0s..2.7s   shoot(RS, 3P)
+        }
+      }
+    }
+  }
+}
+
+# ==============================================================================
+# Explicit Composable Defense Coverages against Spain PnR
+# ==============================================================================
+
+coverage Spain_Switch_BackScreen(D_H, D_S, D_B) {
+  timeline [0.0s .. 3.4s] {
+    track D_H:
+      @0.75s..1.8s  chase(TOP[RIM, tight] -> RS[RIM, tight], path: past(S, side: over, clearance: tight))
+    track D_S:
+      @0.8s..1.7s   shift(NAIL -> NAIL[TRAIL, tight], path: line)
+      @1.85s..2.75s closeout(NAIL[TRAIL, tight] -> TOP[RIM, gap], path: line)
+    track D_B:
+      @0.4s..1.25s  chase(LB[RIM, tight] -> NAIL[RIM, gap], path: line)
+      @1.3s..2.25s  recover(NAIL[RIM, gap] -> RIM[SIDE_L, tight], path: line)
+  }
+}
+
+coverage Spain_Drop_Screened(D_H, D_S, D_B) {
+  timeline [0.0s .. 3.2s] {
+    track D_H:
+      @0.75s..1.8s  chase(TOP[RIM, tight] -> RS[RIM, tight], path: past(S, side: over, clearance: tight))
+    track D_S:
+      @0.9s..1.75s  drop(NAIL -> NAIL[RIM, tight], path: line)
+      @1.85s..2.7s  recover(NAIL[RIM, tight] -> RIM[TRAIL, tight], path: line)
+    track D_B:
+      @0.4s..1.25s  chase(LB[RIM, tight] -> NAIL[SIDE_L, tight], path: line)
+      @1.85s..2.65s chase(NAIL[SIDE_L, tight] -> TOP[RIM, tight], path: line)
+  }
+}
+
+coverage Spain_Weakside_Tag(D_H, D_S, D_B, D_C2) {
+  timeline [0.0s .. 3.3s] {
+    track D_H:
+      @0.75s..1.8s  chase(TOP[RIM, tight] -> RS[RIM, tight], path: past(S, side: over, clearance: tight))
+    track D_S:
+      @0.9s..1.75s  drop(NAIL -> NAIL[RIM, tight], path: line)
+    track D_B:
+      @0.4s..1.25s  chase(LB[RIM, tight] -> NAIL[SIDE_L, tight], path: line)
+      @1.85s..2.65s chase(NAIL[SIDE_L, tight] -> TOP[RIM, tight], path: line)
+    track D_C2:
+      @1.35s..2.1s  tag(LC[RIM, sag] -> RIM[SIDE_L, tight], path: line)
+      @2.15s..3.0s  closeout(RIM[SIDE_L, tight] -> LC[RIM, gap], path: line)
+  }
+}
