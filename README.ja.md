@@ -25,6 +25,10 @@
 
 ## Core API Quick Start (Zero-Dependency ES Modules)
 
+```bash
+npm install court-canon
+```
+
 ```js
 import {
   canonToIr,

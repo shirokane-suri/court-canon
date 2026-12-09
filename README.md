@@ -77,6 +77,10 @@ CourtCanon is designed primarily for **AI / LLM authoring with deterministic eng
 
 ## Core API Quick Start (Zero-Dependency ES Modules)
 
+```bash
+npm install court-canon
+```
+
 ```js
 import {
   canonToIr,

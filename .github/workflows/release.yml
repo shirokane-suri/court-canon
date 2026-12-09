@@ -1,0 +1,90 @@
+name: Release & Publish to npm
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run tests and npm pack --dry-run without publishing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Verify package.json version matches git tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          PKG_VER="$(node -p "require('./package.json').version")"
+          echo "Tag version: ${TAG_VER}, package.json version: ${PKG_VER}"
+          if [[ "${TAG_VER}" != "${PKG_VER}" ]]; then
+            echo "ERROR: Tag v${TAG_VER} does not match package.json version ${PKG_VER}"
+            exit 1
+          fi
+
+      - name: Run zero-dependency test suite
+        run: npm test
+
+      - name: Validate real IR & Trace outputs against JSON Schema Draft 2020-12
+        run: |
+          python3 -m pip install --quiet jsonschema
+          node --input-type=module -e "
+            import fs from 'node:fs';
+            import path from 'node:path';
+            import { canonToIr, irToTrace } from './engine/index.mjs';
+            const out = {};
+            for (const f of fs.readdirSync('./examples').filter(x => x.endsWith('.canon')).sort()) {
+              const src = fs.readFileSync(path.join('./examples', f), 'utf8');
+              const { ir } = canonToIr(src);
+              const trace = irToTrace(ir, { coverageName: ir.coverages[0]?.name ?? null, fps: 15 });
+              out[f] = { ir, trace };
+            }
+            fs.writeFileSync('/tmp/court_canon_release_out.json', JSON.stringify(out));
+          "
+          python3 - <<'PY'
+          import json
+          from jsonschema import Draft202012Validator
+          ir_v = Draft202012Validator(json.load(open('schema/court-canon-ir.v0.1.schema.json', encoding='utf-8')))
+          tr_v = Draft202012Validator(json.load(open('schema/court-canon-trace.v0.1.schema.json', encoding='utf-8')))
+          for name, pair in json.load(open('/tmp/court_canon_release_out.json', encoding='utf-8')).items():
+              ir_v.validate(pair['ir'])
+              tr_v.validate(pair['trace'])
+              print('SCHEMA OK:', name)
+          PY
+
+      - name: Inspect npm tarball contents
+        run: npm pack --dry-run
+
+      - name: Publish to npm with provenance
+        if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release create "${GITHUB_REF_NAME}" \
+              --title "CourtCanon ${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi
