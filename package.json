@@ -1,6 +1,9 @@
 {
-  "name": "court-canon",
+  "name": "@court-canon/core",
   "version": "0.1.0",
+  "publishConfig": {
+    "access": "public"
+  },
   "description": "Open Standard, Formal DSL (.canon), 2-Layer Interchange Schemas (IR & Trace), and Zero-Dependency Core Engine for the Normalization of Basketball Strategy",
   "type": "module",
   "main": "./engine/index.mjs",

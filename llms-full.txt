@@ -169,7 +169,7 @@ coverage TopPnR_Drop(D_H, D_S, D_C2) {
 
 ## 5. Verification Snippet (Zero-Dep JS)
 ```js
-import { canonToIr, irToTrace } from 'court-canon';
+import { canonToIr, irToTrace } from '@court-canon/core';
 const { ir, diagnostics } = canonToIr(source); // check diagnostics.filter(d => d.severity === 'error')
 const trace = irToTrace(ir, { coverageName: ir.coverages[0]?.name ?? null, fps: 30 });
 ```

@@ -78,7 +78,7 @@ CourtCanon is designed primarily for **AI / LLM authoring with deterministic eng
 ## Core API Quick Start (Zero-Dependency ES Modules)
 
 ```bash
-npm install court-canon
+npm install @court-canon/core
 ```
 
 ```js
@@ -89,7 +89,7 @@ import {
   irToMermaid,
   generateDefenseCoverage,
   sampleTrace,
-} from 'court-canon';
+} from '@court-canon/core';
 
 // 1. Parse & lint `.canon` DSL -> Layer 1 CourtCanon IR (`court-canon-ir/0.1`)
 const { ir, diagnostics } = canonToIr(canonSource);

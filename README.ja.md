@@ -26,7 +26,7 @@
 ## Core API Quick Start (Zero-Dependency ES Modules)
 
 ```bash
-npm install court-canon
+npm install @court-canon/core
 ```
 
 ```js
@@ -37,7 +37,7 @@ import {
   irToMermaid,
   generateDefenseCoverage,
   sampleTrace,
-} from 'court-canon';
+} from '@court-canon/core';
 
 const { ir, diagnostics } = canonToIr(canonSource);
 const formattedDsl = irToCanon(ir);

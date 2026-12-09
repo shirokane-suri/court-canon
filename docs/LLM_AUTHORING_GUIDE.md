@@ -283,7 +283,7 @@ play PinDown_Read(H, W, S, C) using PinDown_Setup {
 When integrating `court-canon` into an LLM tool-calling agent, always run a deterministic verification loop before showing `.canon` to the user:
 
 ```js
-import { canonToIr, irToCanon, irToTrace, CanonSyntaxError } from 'court-canon';
+import { canonToIr, irToCanon, irToTrace, CanonSyntaxError } from '@court-canon/core';
 
 export function verifyGeneratedCanon(source) {
   try {
