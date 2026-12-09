@@ -29,6 +29,8 @@ Basketball has no universal, machine-readable and human-readable tactical notati
 court-canon/
 ├── README.md                    # Project overview (English)
 ├── README.ja.md                 # Project overview (Japanese)
+├── llms.txt                     # AI / LLM discovery index
+├── llms-full.txt                # Single-file self-contained LLM authoring context
 ├── package.json                 # Zero-dependency ES Module package with TS types
 ├── LICENSE                      # Apache License 2.0 (engine/, schema/, package.json)
 ├── LICENSE-SPEC                 # CC BY 4.0 (docs/, examples/)
@@ -38,9 +40,10 @@ court-canon/
 │   ├── court-canon-ir.v0.1.schema.json     # Layer 1: CourtCanon IR
 │   └── court-canon-trace.v0.1.schema.json  # Layer 2: CourtCanon Trace
 ├── docs/
+│   ├── LLM_AUTHORING_GUIDE.md   # AI / LLM system prompt, vocabulary, timing & repair loop
 │   ├── ARCHITECTURE.md          # Spatial graph, Dir8, timeline, trajectories & Open RFCs
 │   ├── DSL_SPEC.md              # Formal .canon v0.1 EBNF, lint rules & canonicalization
-│   └── ja/                      # Japanese specification translations
+│   └── ja/                      # Japanese specification & LLM authoring guide
 ├── engine/                      # Zero-dependency ES Modules core + index.d.ts
 │   ├── court17.mjs              # HalfCourt17 nodes, edges & Rim-Relative 8-neighbor math
 │   ├── lexer.mjs                # .canon tokenizer with line/column diagnostics
@@ -59,6 +62,16 @@ court-canon/
 │   └── defense_coverages_and_non_linear.canon
 └── test/                        # Zero-dependency node:test suite
 ```
+
+---
+
+## For AI / LLM Agents (Writing `.canon` Automatically)
+
+CourtCanon is designed primarily for **AI / LLM authoring with deterministic engine verification**:
+
+- **[llms-full.txt](./llms-full.txt)** — Drop this single compact file into any LLM context window to generate valid `.canon` v0.1 tactics on the first shot.
+- **[llms.txt](./llms.txt)** — Standard AI crawler / agent index for the repository.
+- **[docs/LLM_AUTHORING_GUIDE.md](./docs/LLM_AUTHORING_GUIDE.md)** ([日本語版](./docs/ja/LLM_AUTHORING_GUIDE.md)) — Copy-paste system prompts, closed-world vocabulary, distance-to-duration timing tables, top-10 failure fixes, and the `generate → canonToIr() → repair` tool loop.
 
 ---
 
@@ -110,6 +123,6 @@ This repository is freely usable for research, education, personal projects, and
 | Scope | License |
 | :--- | :--- |
 | **Core engine, converters, TS types & JSON Schemas** (`engine/`, `schema/`, `test/`, `package.json`) | **Apache License 2.0** (OSI-approved — [LICENSE](./LICENSE)) |
-| **Specification documents & tactical examples** (`docs/`, `examples/`) | **CC BY 4.0** ([LICENSE-SPEC](./LICENSE-SPEC)) |
+| **Specification documents, LLM guides & tactical examples** (`docs/`, `examples/`, `llms*.txt`) | **CC BY 4.0** ([LICENSE-SPEC](./LICENSE-SPEC)) |
 
 See [NOTICE](./NOTICE) and [TRADEMARKS.md](./TRADEMARKS.md) for attribution details and trademark boundaries between the open standard **CourtCanon** and **CourtCanon Studio**.

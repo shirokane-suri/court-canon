@@ -45,6 +45,16 @@ const { canonText } = generateDefenseCoverage(ir);
 
 ---
 
+## AI / LLM エージェント向けドキュメント
+
+CourtCanon は人間が手書きするだけでなく、**AI / LLM が自然言語から `.canon` を生成し、エンジンで決定論的に検証・可視化する** 用途を主軸にしています：
+
+- **[llms-full.txt](./llms-full.txt)** — 1ファイルで完結するコンパクトな LLM 用コンテキスト（そのままプロンプトへ投入可能）
+- **[llms.txt](./llms.txt)** — AI エージェント・クローラー向け標準インデックス
+- **[LLM 向け DSL 生成ガイド（日本語版）](./docs/ja/LLM_AUTHORING_GUIDE.md)** / **[English Guide](./docs/LLM_AUTHORING_GUIDE.md)** — コピペ用システムプロンプト、閉世界語彙表、日本語戦術用語マッピング、自動検証・自己修復ループ
+
+---
+
 ## 仕様書（日本語版）
 
 - [アーキテクチャ設計書（docs/ja/ARCHITECTURE.md）](./docs/ja/ARCHITECTURE.md)
@@ -59,6 +69,6 @@ const { canonText } = generateDefenseCoverage(ir);
 | 対象 | ライセンス |
 | :--- | :--- |
 | **コアエンジン・コンバーター・型定義・JSON Schema** (`engine/`, `schema/`, `test/`, `package.json`) | **Apache License 2.0**（OSI認定 — [LICENSE](./LICENSE)） |
-| **仕様書・設計書・サンプル戦術** (`docs/`, `examples/`) | **CC BY 4.0**（[LICENSE-SPEC](./LICENSE-SPEC)） |
+| **仕様書・設計書・LLMガイド・サンプル戦術** (`docs/`, `examples/`, `llms*.txt`) | **CC BY 4.0**（[LICENSE-SPEC](./LICENSE-SPEC)） |
 
 帰属表示およびオープン標準「CourtCanon」と公式プロダクト「CourtCanon Studio」の商標ポリシーについては [NOTICE](./NOTICE) および [TRADEMARKS.md](./TRADEMARKS.md) を参照してください。

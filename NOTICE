@@ -7,8 +7,8 @@ License Scope Summary:
    (`engine/`, `schema/`, `package.json`):
    Licensed under the Apache License, Version 2.0 (`LICENSE`).
 
-2. Specification Documents & Standard Tactical Examples
-   (`docs/`, `examples/`):
+2. Specification Documents, LLM Guides & Standard Tactical Examples
+   (`docs/`, `examples/`, `llms.txt`, `llms-full.txt`):
    Licensed under the Creative Commons Attribution 4.0 International License
    (`LICENSE-SPEC`, CC BY 4.0).
 

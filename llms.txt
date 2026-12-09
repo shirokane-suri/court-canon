@@ -1,0 +1,27 @@
+# CourtCanon
+
+> Open standard, formal DSL (`.canon` v0.1), 2-layer interchange JSON Schemas (`court-canon-ir/0.1` & `court-canon-trace/0.1`), and zero-dependency ES Module engine for normalizing half-court basketball strategy. Designed to be authored by LLMs / AI agents and verified deterministically.
+
+## Core LLM Authoring Docs
+
+- [Single-File LLM Context (llms-full.txt)](./llms-full.txt): Self-contained compact prompt reference (vocabulary, EBNF, coordinate table, timing rules, pitfalls, and a complete verified `.canon` play) designed to fit in a single context window.
+- [LLM Authoring Guide (English)](./docs/LLM_AUTHORING_GUIDE.md): Complete guide for LLMs and AI agents, including copy-paste system prompts, closed-world syntax tables, distance-to-duration timing cheatsheets, tactical recipes, top-10 failure modes, and the generate-lint-repair loop.
+- [LLM Authoring Guide (Japanese)](./docs/ja/LLM_AUTHORING_GUIDE.md): 日本語プロンプトから `.canon` を高精度に生成するための LLM / AI エージェント向けガイド＆システムプロンプト。
+
+## Formal Specification & Schemas
+
+- [DSL Specification (EBNF, Lint Codes & SHA-256 Hash)](./docs/DSL_SPEC.md)
+- [Architecture Blueprint (HalfCourt17, Dir8, Trajectories)](./docs/ARCHITECTURE.md)
+- [Layer 1 IR JSON Schema (v0.1)](./schema/court-canon-ir.v0.1.schema.json)
+- [Layer 2 Trace JSON Schema (v0.1)](./schema/court-canon-trace.v0.1.schema.json)
+
+## Reference Examples (Verified 0-Error `.canon` Plays)
+
+- [Horns High PnR (4 Coverages)](./examples/horns_high_pnr.canon)
+- [UCLA Cut Patterns (5 Patterns × 4 Coverages)](./examples/ucla_cut_patterns.canon)
+- [Spain PnR (Multi-Track Overlap)](./examples/spain_pnr.canon)
+- [Wing PnR × Over / Under / Ice / Hedge](./examples/defense_coverages_and_non_linear.canon)
+
+## Programmatic Verification API
+
+- [Engine Entrypoint](./engine/index.mjs) and [TypeScript Definitions](./engine/index.d.ts): Call `canonToIr(source)` to parse and lint LLM-generated `.canon`, inspect `diagnostics`, and compile playback frames with `irToTrace(ir, opts)`.

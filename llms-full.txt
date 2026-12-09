@@ -1,0 +1,175 @@
+# CourtCanon (`.canon` v0.1) — Self-Contained LLM Reference (`llms-full.txt`)
+
+> Feed this single file to any LLM or AI coding agent to generate valid, zero-error, physically realistic CourtCanon `.canon` basketball tactics and verify them via `court-canon`.
+
+## 1. Core Model
+- Half-court FIBA meters, top-down Y-down: `x ∈ [-7.5, +7.5]` (`+x` = offensive RIGHT facing rim), `y ∈ [0.0, 14.0]` (`y=0` baseline, `RIM=(0, 1.575)`, `+y` toward half-court), `z >= 0` vertical ball height.
+- Deterministic execution: ZERO hidden reactive AI. Players without a `track` remain at their `setup` anchor. Always write explicit `coverage` blocks to animate defenders.
+- 2-Layer Interchange: `.canon` --`canonToIr()`--> Layer 1 IR (`court-canon-ir/0.1`, 64-bit SHA-256 `cc_<16hex>`) --`irToTrace()`--> Layer 2 Trace (`court-canon-trace/0.1`, 5–60fps baked frames).
+
+## 2. Closed Vocabulary (v0.1 — NEVER Invent Synonyms)
+
+### 17 Nodes (`HalfCourt17`)
+- `3P`: `TOP`(0,8.4), `LS`(-3.2,7.6), `RS`(+3.2,7.6), `LW`(-6.2,4.8), `RW`(+6.2,4.8), `LC`(-6.8,1.1), `RC`(+6.8,1.1)
+- `MID`: `NAIL`(0,5.8), `LE`(-2.45,5.8), `RE`(+2.45,5.8), `LSC`(-4.5,2.3), `RSC`(+4.5,2.3)
+- `PAINT`/`RIM`: `LB`(-2.45,2.2), `RB`(+2.45,2.2), `LD`(-1.5,1.25), `RD`(+1.5,1.25), `RIM`(0,1.575)
+
+### Anchors, Directions, Spacing, Postures
+- Anchor: `NodeId` or `NodeId[Dir8, Dist]`
+- `Dir8` (facing rim = 0°): `RIM`, `SHADE_L`(-45°), `SHADE_R`(+45°), `SIDE_L`(-90°), `SIDE_R`(+90°), `TRAIL_L`(-135°), `TRAIL`(180°), `TRAIL_R`(+135°)
+- `Dist`: `tight`(0.85m), `gap`(1.75m), `sag`(2.85m), `help`(2.85m)
+- `Posture`: `set`, `recovering`, `screened`, `sealed`, `displaced`
+- Matchup naming: Offense `Role` <-> Defense `D_<Role>` (e.g., `H` / `D_H`, `S` / `D_S`). Mark ball-handler with `(ball)`.
+
+### Time Specs (ALWAYS include `s` suffix)
+- `@0.0s..0.9s` (interval), `@0.9s` (instant)
+- `after Actor.event(+0.1s)` (relative to event end)
+- `on Actor.event(+0.4s)` (relative to event start)
+- Event names resolve to `label:` identifiers, verb names, or `screen_set` / `pass_release` / `shot_release`.
+
+### Actions (Unknown Parameter Keys Throw `CanonSyntaxError`)
+- Offense move: `move|cut|drive|roll|pop|slip|reject|lift|drift(From -> To, path: PathExpr, label: id)` (`path` & `label` optional)
+- Defense move: `chase|navigate|shift|drop|show|recover|tag|closeout(From -> To, path: PathExpr, label: id)` (`-> To`, `path`, `label` optional)
+- Screen: `screen(on: D_Role, at: Anchor, label: id)`
+- Pass: `pass(to: Role, arc: flat|bounce|lob, label: id)`
+- Shoot: `shoot|finish(Anchor, 2P|3P)`
+- Post: `seal|post_up(Anchor, vs: D_Role)`
+- Special: `funnel(Role, dir: sideline|baseline|middle|weak_hand)` | `switch(D_A <-> D_B)` | `call PlayName(args...)` | `hold`
+
+### Path Expressions (chain with `->`)
+- `line`
+- `arc(bend: out|in|left|right, radius: tight|wide)` (`out` = away from rim; `left`/`right` = relative to travel direction)
+- `past(Actor, side: over|under|outside|inside, clearance: tight|wide)`
+- `curl(around: Actor, clearance: tight|wide)`
+- `fade(away: Actor)`
+- `via(Node1, Node2, ...)`
+
+### Gate / Decision Tree Syntax
+```text
+gate TimeSpec read(D_1, D_2) {
+  case Cond ["Quoted Tag"] => { timeline [t0s .. t1s] { ... } }
+  case Cond ["Quoted Tag"] => A.pass(to: B, arc: bounce) -> B.finish(RIM, 2P)
+  else ["Quoted Tag"] => A.shoot(RS, 3P)
+}
+```
+Condition atoms (join with `&&` / `||`):
+- `D_S @ NAIL` or `D_H @ TOP[SHADE_R, tight]`
+- `D_S in {NAIL, RIM}`
+- `D_H.state == screened` (or `!=`)
+- `D_C2.tag(RIM)` / `D_W.help(NAIL)` / `D_S.switch(onto: H)`
+- `mismatch(S, D_H)` / `open(W, 3P)`
+
+## 3. Physics & Lint Rules (Target: 0 Errors, 0 Warnings)
+- `E001`: Unknown node ID | `E002`: Unknown `Dir8` | `E003`: Undefined `using` setup
+- `W001`: Multiple offense players at same setup node
+- `W002`: Move speed > `7.8 m/s` (safe durations: 3-5m >= `0.75s`, 6-7m >= `1.1s`, 8-9m >= `1.4s`)
+- `W003`: `past(S)` / `curl(around: S)` starts `< screen.start + 0.25s`
+- `W004`: Non-`HalfCourt17` court profile
+- `I001`: PnR decision tree missing one of `Drop/Under`, `Hedge/Blitz`, `Ice`, `Switch`
+- Continuity rule: Set each actor's next `from` anchor equal to their previous `to` / `screen.at` anchor.
+
+## 4. Minimal Verified Complete Example (0 Errors, 0 Warnings)
+```canon
+canon_version "0.1"
+court HalfCourt17
+
+setup TopPnR_5Out {
+  offense:
+    H  @ TOP (ball) [handler, shooter_3p]
+    S  @ RE         [big, roller]
+    W  @ LE         [shooter_3p]
+    C1 @ RC         [shooter_3p]
+    C2 @ LC         [shooter_3p]
+  defense:
+    D_H  @ TOP[RIM, tight] state: set
+    D_S  @ RE[RIM, tight]  state: set
+    D_W  @ LE[RIM, gap]    state: set
+    D_C1 @ RC[RIM, tight]  state: set
+    D_C2 @ LC[RIM, sag]    state: set
+}
+
+play TopPnR_Clean(H, S, W, C1, C2) using TopPnR_5Out {
+  timeline [0.0s .. 3.2s] {
+    track S:
+      @0.0s..0.85s screen(on: D_H, at: TOP[SHADE_R, tight], label: ball_scr)
+    track W:
+      @0.2s..1.1s  lift(LE -> LS, path: arc(bend: out, radius: tight))
+
+    gate @0.9s read(D_H, D_S) {
+      case D_S in {NAIL, RIM} ["Drop"] => {
+        timeline [0.9s .. 3.0s] {
+          track H:
+            @0.9s..1.85s drive(TOP -> RS, path: past(S, side: outside, clearance: tight))
+          track S:
+            @1.15s..2.3s roll(TOP[SHADE_R, tight] -> RIM, path: line)
+          gate @1.9s read(D_S, D_C2) {
+            case D_C2.tag(RIM) ["Weak Tag -> Skip 3P"] =>
+              H.pass(to: C2, arc: lob) -> C2.shoot(LC, 3P)
+            else ["Pocket -> Rim Roll"] =>
+              H.pass(to: S, arc: bounce) -> S.finish(RIM, 2P)
+          }
+        }
+      }
+
+      case D_S @ TOP[SIDE_R, tight] ["Hedge / Blitz"] => {
+        timeline [0.9s .. 3.0s] {
+          track H:
+            @0.9s..1.55s drive(TOP -> RS, path: arc(bend: out, radius: tight))
+            @1.6s..2.0s  pass(to: S, arc: bounce)
+          track S:
+            @0.95s..1.8s slip(TOP[SHADE_R, tight] -> NAIL, path: line)
+          gate @2.05s read(D_C2) {
+            case D_C2.help(NAIL) ["4-on-3 Corner 3P"] => S.pass(to: C2, arc: flat) -> C2.shoot(LC, 3P)
+            else ["Middle Drive"] => S.drive(NAIL -> RIM, path: line) -> S.finish(RIM, 2P)
+          }
+        }
+      }
+
+      case D_H @ TOP[SHADE_R, tight] ["Ice / Reject"] => {
+        timeline [0.9s .. 3.0s] {
+          track H:
+            @0.9s..1.9s reject(TOP -> LE, path: arc(bend: left, radius: tight))
+          track S:
+            @1.05s..2.0s pop(TOP[SHADE_R, tight] -> RS, path: fade(away: D_S))
+          gate @1.95s read(D_W) {
+            case D_W.help(LE) ["Kick Trail 3P"] => H.pass(to: S, arc: flat) -> S.shoot(RS, 3P)
+            else ["Attack Left"] => H.drive(LE -> RIM, path: line) -> H.finish(RIM, 2P)
+          }
+        }
+      }
+
+      else ["Switch"] => {
+        timeline [0.9s .. 3.0s] {
+          track S:
+            @1.0s..2.0s seal(RB, vs: D_H)
+          track H:
+            @0.95s..2.0s drift(TOP -> RW, path: arc(bend: out, radius: tight))
+          gate @2.05s read(D_H) {
+            case mismatch(S, D_H) ["Big Seal Entry"] => H.pass(to: S, arc: bounce) -> S.finish(RIM, 2P)
+            else ["Iso 3P"] => H.shoot(RW, 3P)
+          }
+        }
+      }
+    }
+  }
+}
+
+coverage TopPnR_Drop(D_H, D_S, D_C2) {
+  timeline [0.0s .. 3.0s] {
+    track D_H:
+      @0.85s..1.9s chase(TOP[RIM, tight] -> RS[TRAIL, tight], path: past(S, side: over, clearance: tight))
+    track D_S:
+      @0.4s..1.5s  drop(RE[RIM, tight] -> NAIL[RIM, tight], path: line)
+      @1.55s..2.4s drop(NAIL[RIM, tight] -> RIM[TRAIL, tight], path: line)
+    track D_C2:
+      @1.35s..2.25s tag(LC[RIM, sag] -> LB[RIM, tight], path: line)
+  }
+}
+```
+
+## 5. Verification Snippet (Zero-Dep JS)
+```js
+import { canonToIr, irToTrace } from 'court-canon';
+const { ir, diagnostics } = canonToIr(source); // check diagnostics.filter(d => d.severity === 'error')
+const trace = irToTrace(ir, { coverageName: ir.coverages[0]?.name ?? null, fps: 30 });
+```

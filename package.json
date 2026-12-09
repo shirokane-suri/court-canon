@@ -25,6 +25,8 @@
     "schema/",
     "examples/",
     "docs/",
+    "llms.txt",
+    "llms-full.txt",
     "LICENSE",
     "LICENSE-SPEC",
     "NOTICE",

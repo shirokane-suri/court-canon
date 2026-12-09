@@ -210,3 +210,33 @@ test('all benchmark examples pass lint, lossless round-trip, trace sampling, and
     assert.deepEqual(covDiag.filter((d) => d.severity === 'error'), [], `${file} generated coverage lint errors`);
   }
 });
+
+test('all embedded .canon examples in LLM docs parse with 0 errors, 0 warnings, and clean round-trip', () => {
+  const docFiles = [
+    path.resolve(__dirname, '../llms-full.txt'),
+    path.resolve(__dirname, '../docs/LLM_AUTHORING_GUIDE.md'),
+  ];
+  let checkedBlocks = 0;
+
+  for (const docPath of docFiles) {
+    const md = fs.readFileSync(docPath, 'utf8');
+    const blocks = [...md.matchAll(/```canon\n([\s\S]*?)```/g)].map((m) => m[1]);
+    assert.ok(blocks.length >= 1, `expected at least 1 canon block in ${path.basename(docPath)}`);
+
+    for (let i = 0; i < blocks.length; i++) {
+      const src = blocks[i];
+      const { ir, diagnostics } = canonToIr(src);
+      const issues = diagnostics.filter((d) => d.severity === 'error' || d.severity === 'warning');
+      assert.deepEqual(issues, [], `${path.basename(docPath)} block #${i + 1} has lint issues: ${JSON.stringify(issues)}`);
+
+      const rt = irToCanon(ir);
+      const { ir: ir2 } = canonToIr(rt);
+      assert.equal(ir.canonical.hash, ir2.canonical.hash, `${path.basename(docPath)} block #${i + 1} round-trip hash drift`);
+
+      const trace = irToTrace(ir, { coverageName: ir.coverages[0]?.name ?? null, fps: 30 });
+      assert.ok(trace.frames.length > 10);
+      checkedBlocks += 1;
+    }
+  }
+  assert.ok(checkedBlocks >= 3);
+});
